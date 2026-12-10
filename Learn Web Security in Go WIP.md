@@ -1185,3 +1185,147 @@ If actionlint is available, validate the workflow locally:
 actionlint .github/workflows/go-checks.yml
 
 Run and submit the CLI tests from the project root.
+
+## CH9: Secure Transport
+### L1: TLS
+TLS, short for Transport Layer Security, protects data while it moves between two network endpoints.
+
+The most common place you'll see TLS is HTTPS – Hypertext Transfer Protocol Secure. The "Secure" part is TLS. If you've used the internet today, you've used TLS, whether you knew it or not.
+
+Without TLS, an attacker who can observe the traffic – on the same Wi-Fi network, at an ISP, or at another network hop – can read login credentials, session cookies, and API responses. They can also tamper with requests and responses. TLS is not optional when sensitive data crosses the network.
+
+Click to hide video
+
+What TLS Provides
+When HTTP runs over TLS and becomes HTTPS, it gains three core protections:
+
+Confidentiality: Attackers can't read encrypted traffic in transit.
+
+Integrity: Attackers can't modify traffic without detection.
+
+Authentication: Clients can verify the server's identity and confirm that it controls the corresponding private key.
+
+TLS uses several cryptographic tools together. During a certificate-based handshake, digital signatures help authenticate the server. After that, authenticated encryption protects application data from being read or tampered with.
+
+Encryption vs. Digital Signatures
+You encrypt a patient's medical records when their contents need to stay secret.
+
+You sign a software update when users need to verify who published it and whether it changed.
+
+A digital signature isn't about keeping the contents of that software secret, it's about proving that:
+
+The software was published by the holder of a particular private key.
+
+The software hasn't been modified since it was signed.
+
+Anyone with the corresponding public key can verify the signature, and verification fails if the software or signature has been tampered with... but remember: a signature doesn't hide the software's contents.
+
+#### Question 1
+
+A customer signs in to Bearly Secure over HTTPS on airport Wi-Fi. Which attack does TLS directly protect against?
+
+1. Reading or tampering with browser-to-server traffic. (Correct)
+2. Reading database files after compromising the server.
+3. Opening another customer's order through broken authorization.
+4. Logging in with the customer's stolen password.
+
+#### Question 2
+
+Bearly Secure signs a software update but doesn't encrypt it. Which statement about the signed update is correct?
+
+1. The signature makes the update readable only by Bearly Secure.
+2. The signature hides the update but doesn't detect changes.
+3. The signature guarantees the update has no security bugs.
+4. It proves the signer and detects changes, but doesn't hide contents. (Correct)
+
+#### Explained
+Here is a breakdown of why those choices are correct for each question:
+
+Question 1: Airport Wi-Fi and TLS Protection
+Correct Answer: Reading or tampering with browser-to-server traffic.
+
+Why:
+TLS (Transport Layer Security) is designed specifically to secure data in transit between two communication endpoints—in this case, your browser and the web server.
+
+Confidentiality: TLS encrypts the traffic crossing the local network (like public airport Wi-Fi) and the internet, preventing anyone sniffing packets from reading passwords, cookies, or payloads.
+
+Integrity: It detects if an attacker attempts to alter the packets mid-flight.
+
+Why the other options are incorrect:
+Reading database files after compromising the server: This is an attack on data at rest or on the server itself. TLS only protects data while it is moving across the network.
+
+Opening another customer's order through broken authorization: This is an application-level logic vulnerability (e.g., IDOR/broken access control). The request travels securely over TLS, but the server code fails to verify permissions.
+
+Logging in with the customer's stolen password: If an attacker already has a valid password (stolen from a separate breach or phishing), TLS happily encrypts their malicious login session just like any other connection.
+
+Question 2: Signed vs. Encrypted Software Update
+Correct Answer: It proves the signer and detects changes, but doesn't hide contents.
+
+Why:
+A digital signature provides two main properties:
+
+Authenticity: Verifies who created or authorized the update (by checking the signature with the signer's public key).
+
+Integrity: Verifies that the file was not modified after it was signed (any change breaks the signature verification).
+
+However, signing does not encrypt. The payload remains in plain view. Anyone who downloads the update can read or inspect it; they just cannot alter it or forge a new version without invalidating the signature.
+
+Why the other options are incorrect:
+The signature makes the update readable only by Bearly Secure: Digital signatures do not conceal data. Only encryption restricts readability.
+
+The signature hides the update but doesn't detect changes: This reverses the properties. Signatures detect changes and leave data visible.
+
+The signature guarantees the update has no security bugs: A signature only verifies identity and tampering. It cannot guarantee the underlying code is free of flaws or bugs.
+
+### L2: HTTPS
+HTTPS carries ordinary HTTP messages through TLS. Paths, headers, and body content are protected between the TLS endpoints. Some connection metadata, like the destination IP and sometimes the hostname, may remain visible.
+
+TLS at the Proxy
+It's super common for production webapps to sit behind a reverse proxy that terminates TLS before traffic reaches the app server. The proxy owns the public HTTPS policy and forwards requests to the app over a trusted private network.
+
+
+Proxy architecture
+
+The unencrypted hop is safe only when the proxy is the app's sole public entry point and the private network between them is trusted.
+
+Caddy can obtain and renew certificates, redirect HTTP to HTTPS, and forward requests with a small configuration:
+
+tickets.example.com {
+  header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+  reverse_proxy 127.0.0.1:4000
+}
+
+The bare domain activates Caddy's automatic HTTPS. Caddy also sets X-Forwarded-For, X-Forwarded-Proto, and X-Forwarded-Host for the upstream and ignores spoofed incoming values for those headers by default.
+
+Go does not have a global trust proxy switch. Bearly Secure records the exact number of trusted proxy hops in its config so that HTTP features can consistently select forwarded values. A value of 1 is appropriate only when every request reaches the app through exactly one trusted proxy! Direct local development should keep the value at 0.
+
+HSTS
+HTTP Strict Transport Security (HSTS) tells browsers, "Hey, this host should be accessed only over HTTPS." It's sent in the Strict-Transport-Security response header and affects future requests after the browser receives it over HTTPS.
+
+Add includeSubDomains only when every subdomain supports HTTPS. Otherwise, HSTS can make HTTP-only subdomains inaccessible.
+
+Assignment
+Bearly Secure has no production TLS boundary. Write a Caddy config for prod and add the trusted proxy hop count to the app's config. Keep running the app directly over HTTP locally.
+
+Create a file named Caddyfile in the project root.
+
+Configure a reverse proxy for bearly-secure.example to 127.0.0.1:3030. Use the bare domain so Caddy manages certificates and redirects HTTP to HTTPS.
+
+Set the following header:
+
+Strict-Transport-Security "max-age=31536000; includeSubDomains"
+
+Add the following to .env.example:
+
+# Set to 1 only when every request passes through exactly one trusted proxy
+TRUST_PROXY_HOPS=0
+
+In internal/config/config.go, add TrustedProxyHops to Config and parse TRUST_PROXY_HOPS as a non-negative int with a default of 0. Use the existing parseNonNegativeInteger helper.
+
+Add the hop count to httpserver.Options and pass it from cmd/server/main.go.
+
+If Caddy is installed, validate the configuration:
+
+caddy validate --config Caddyfile
+
+With Bearly Secure still running, run and submit the CLI tests from the project root.
