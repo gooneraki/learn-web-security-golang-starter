@@ -1317,8 +1317,10 @@ Strict-Transport-Security "max-age=31536000; includeSubDomains"
 
 Add the following to .env.example:
 
+```
 # Set to 1 only when every request passes through exactly one trusted proxy
 TRUST_PROXY_HOPS=0
+```
 
 In internal/config/config.go, add TrustedProxyHops to Config and parse TRUST_PROXY_HOPS as a non-negative int with a default of 0. Use the existing parseNonNegativeInteger helper.
 
@@ -1329,3 +1331,119 @@ If Caddy is installed, validate the configuration:
 caddy validate --config Caddyfile
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+## L3: Certificates and Trust
+Encryption isn't helpful if your encrypted connection is with an attacker! In TLS, an X.509 certificate binds a public key to a domain identity. When a browser connects to wikipedia.org, it checks:
+
+wikipedia.org appears in the certificate's Subject Alternative Names
+
+The certificate is currently within its validity period
+
+The certificate chain leads back to a trusted root Certificate Authority (CA)
+
+The server proves it controls the matching private key during the TLS handshake
+
+If any check fails, the browser shows a warning or blocks the connection entirely.
+
+Chain of Trust
+Browsers and operating systems maintain root stores containing trusted root CAs. A server's certificate is usually issued by an intermediate CA, which chains back to a trusted root.
+
+A trusted root CA signs an intermediate CA's certificate.
+
+The intermediate CA signs the server's leaf certificate.
+
+The server presents its leaf certificate and required intermediates during the TLS handshake.
+
+A server presents its leaf certificate and the required intermediates so clients can validate the chain without finding additional certificates elsewhere. If the server omits a required intermediate and the client doesn't already have another copy, validation fails even when the leaf certificate is otherwise valid.
+
+Getting and Renewing Certificates
+Let's Encrypt issues free certificates through the Automated Certificate Management Environment (ACME) protocol. Certbot is one of the most popular ACME clients.
+
+Public certificates expire, so production servers renew them automatically to prevent outages. If HTTPS terminates at a cloud load balancer or CDN, that infrastructure often handles certificate issuance and renewal for you. If you're running your own VPS or server, you should absolutely set up automated renewal with a cron job or something similar.
+
+### Interview with Boots
+Boots
+Bearly Secure's certificate matches its hostname and hasn't expired, but a required intermediate is missing.
+
+Explain why browsers reject it, how to fix the deployment, and why users shouldn't bypass the warning.
+
+### Solution 
+Boots is expecting you to satisfy the acceptance criteria:
+
+- The student should explain that a browser validates a chain of signatures
+from the leaf through any intermediates to a trusted root.
+- They should fix the deployment by serving the required intermediate
+certificate along with the valid leaf certificate.
+- They should reject bypassing the warning because the browser hasn't verified
+the server's identity, leaving the user vulnerable to impersonation.
+
+## CH10: Secure Storage
+### L1: Encrypting Data at Rest
+HTTPS protects data in transit. It does nothing once the data is stored.
+
+If someone steals a database file, uploaded document, or backup, encryption at rest can prevent them from reading it without the key. If you're storing especially sensitive values in a database, like a user's API key or shipping details, consider field-level encryption.
+
+Authenticated Encryption
+AES-GCM is a type of authenticated, symmetric encryption. It provides:
+
+Confidentiality: The plaintext becomes unreadable ciphertext.
+
+Integrity: An authentication tag detects changes to the encrypted value.
+
+Click to hide video
+
+The Encrypted Payload
+When you encrypt a value with AES-GCM, it produces three pieces that need to stay together:
+
+The ciphertext, which replaces the plaintext
+
+A 12-byte nonce, also called an initialization vector (IV)
+
+A 16-byte authentication tag, which detects tampering
+
+The nonce and authentication tag aren't secrets, so you can just store them alongside the ciphertext. The 32-byte AES-256 key is the secret.
+
+Every encryption that uses the same key needs a unique nonce. Reusing a GCM nonce can destroy both confidentiality and integrity, so generate a fresh one with crypto/rand each time you encrypt:
+
+```
+block, err := aes.NewCipher(key[:])
+if err != nil {
+    return err
+}
+aead, err := cipher.NewGCM(block)
+if err != nil {
+    return err
+}
+nonce := make([]byte, aead.NonceSize())
+if _, err := rand.Read(nonce); err != nil {
+    return err
+}
+sealed := aead.Seal(nil, nonce, plaintext, nil)
+```
+
+Go's GCM implementation appends the authentication tag to the ciphertext returned by Seal. Decryption reconstructs that sealed value and calls Open, which returns an error if the key, nonce, ciphertext, or tag is wrong.
+
+The helper should accept byte slices instead of strings so it can later protect JSON, database fields, and binary files without changing cryptographic formats.
+
+Assignment
+Bearly Secure needs one safe primitive for sensitive stored data. Add reusable AES-256-GCM encryption and decryption.
+
+Create internal/storage/encryption.go with an EncryptedPayload containing Nonce, AuthTag, and Ciphertext byte slices.
+
+Implement Encrypt(plaintext []byte, key [32]byte) (EncryptedPayload, error):
+
+create AES-GCM with the supplied key
+
+generate a fresh 12-byte nonce with crypto/rand
+
+return the ciphertext and 16-byte authentication tag separately
+
+Implement Decrypt(payload EncryptedPayload, key [32]byte) ([]byte, error):
+
+reject payloads without a 12-byte nonce and 16-byte authentication tag
+
+authenticate and decrypt the reconstructed sealed value
+
+return an error when the payload was modified or the key is wrong
+
+Run and submit the CLI tests from the project root.
