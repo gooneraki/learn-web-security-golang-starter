@@ -1512,3 +1512,51 @@ In cmd/server/main.go, create the keyring from the parsed configuration and pass
 Start the app. The existing startup migration should encrypt plaintext TOTP secrets before the server accepts requests.
 
 Run and submit the CLI tests from the project root.
+
+### L3: Password KDFs
+Passwords should never be stored in plaintext... but even hashing them isn't always enough.
+
+If attackers steal your password hashes, they can test guesses offline on their own hardware with no rate limit. A fast general-purpose hash function like SHA-256 lets them rip through candidates, making SHA-256 a terrible password-storage choice.
+
+Click to hide video
+
+Make Each Guess Expensive
+A password key derivation function is designed to be expensive. For example, Argon2id consumes both CPU time and memory, making large batches of offline guesses much more costly.
+
+Go's golang.org/x/crypto/argon2 package exposes the low-level derivation function. Bearly Secure must generate a random salt and derive the key explicitly:
+```
+salt := make([]byte, 16)
+if _, err := rand.Read(salt); err != nil {
+    return "", err
+}
+derivedKey := argon2.IDKey([]byte(password), salt, 2, 19*1024, 1, 32)
+```
+The provided helpers in internal/auth/passwords/argon2id.go handle the storage format. They encode the algorithm, version, parameters, salt, and derived key into one string, then strictly parse those values during verification. The parser also rejects malformed or excessive parameters before they reach the expensive derivation function.
+
+Handling Legacy Hashes
+Suppose your app already has users whose passwords are stored as 64-character SHA-256 hashes. Ruh-roh. Adding an Argon2-only verifier would lock them out!
+
+You'll need to verify both formats during the transition, but create only Argon2id hashes for new or changed passwords:
+
+Exactly 64 hexadecimal characters indicate a legacy SHA-256 hash.
+
+A valid $argon2id$... value carries the salt and parameters needed for Argon2id verification.
+
+Anything else is malformed and must fail closed.
+
+Assignment
+Bearly Secure stores passwords with fast SHA-256 hashes. Adopt Argon2id for every new or changed password without breaking existing accounts.
+
+1. In internal/auth/passwords/passwords.go, change Hash to:
+    - generate a fresh 16-byte salt with crypto/rand
+    - derive a 32-byte Argon2id key using 19 MiB of memory, two iterations, and one lane
+    - return the result from the provided encodeArgon2idHash helper, passing an argon2idHash with argon2.Version, the parameters, salt, and derived key
+2. Change Verify to:
+    - verify legacy SHA-256 hashes with constant-time comparison
+    - parse Argon2id hashes with the provided parseArgon2idHash helper and require argon2.Version
+    - derive a key using the stored salt and parameters, then compare it with the stored key in constant time
+    - reject malformed hashes and wrong passwords
+3. Preserve the existing 128-character password limit.
+
+Run and submit the CLI tests from the project root.
+ 
