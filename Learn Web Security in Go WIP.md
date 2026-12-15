@@ -1560,3 +1560,116 @@ Bearly Secure stores passwords with fast SHA-256 hashes. Adopt Argon2id for ever
 
 Run and submit the CLI tests from the project root.
  
+### L4: Salts
+Two people should be allowed to choose the same password, but they should not end up with the same stored hash.
+
+Without a salt, identical passwords produce identical hashes. A database leak would reveal which accounts share a password and let an attacker reuse the same precomputed guesses against every matching row.
+
+Encoded Salts
+A salt is random data mixed into one password-hashing operation. It doesn't need to be secret, but it must be unique and unpredictable.
+
+Go's low-level Argon2 package doesn't generate or encode salts for the application. Bearly Secure generates a fresh salt with crypto/rand and stores it inside the encoded Argon2id string:
+
+`$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>`
+
+That string contains everything verification needs:
+- The Argon2 variant and version
+- The cost parameters
+- The salt
+- The derived password hash
+
+Don't keep one shared salt, treat salts as secrets, or concatenate an ad hoc value into the password. Generate a fresh salt for every hash and keep it with that hash in one well-defined format.
+
+#### Quiz
+##### Question 1
+Mabel and Pacifica choose the same password, but Bearly Secure stores different Argon2id strings. Why is that expected?
+
+1. Each hash uses a unique random salt. (Correct)
+2. Each account uses a secret encryption key.
+3. Different hashes prove the passwords were different.
+4. Argon2 mixes the account ID into every password.
+
+##### Question 2
+Where should Bearly Secure store the random salt used for an Argon2id password hash?
+
+1. Nowhere; the salt should be discarded after hashing.
+2. Inside the encoded Argon2id string with its parameters and derived hash. (Correct)
+3. In one shared environment variable for every account.
+4. In a separate secret database column.
+
+#### Explain
+
+Let's break down both questions and examine why those answers are correct.
+
+Question 1: Why do identical passwords produce different stored hashes?
+Answer: Each hash uses a unique random salt.
+
+When you run a password through a hashing algorithm without a salt, the output is deterministic: the exact same input always yields the exact same hash. That means if ten users pick "password123", their stored hashes would all look identical.
+
+To prevent this:
+
+Every time a password is saved or updated, the system generates a fresh, random salt.
+
+The hashing function hashes the password together with that unique salt.
+
+Even though Mabel and Pacifica typed the exact same password, Mabel's password is mixed with Salt A, and Pacifica's is mixed with Salt B.
+
+Because the inputs (password + Salt A) and (password + Salt B) are different, the resulting Argon2id hashes end up completely different.
+
+Question 2: Where should Bearly Secure store the random salt?
+Answer: Inside the encoded Argon2id string with its parameters and derived hash.
+
+When the user logs in later, the server must hash their password attempt again using that exact same salt to check if the hashes match. Therefore, the server must keep the salt somewhere accessible.
+
+Key points about salts:
+
+Salts are not secrets: A salt's purpose is uniqueness, not confidentiality. You don't need a secret vault or separate hidden database column for it.
+
+Standard format: Password hashing standards like Argon2 define an encoded string format:
+
+`$argon2id$v=19$m=19456,t=2,p=1$<salt>$<hash>`
+
+This single string bundles everything required to verify a password later: the algorithm version, the cost settings, the salt, and the final hash. Keeping the salt directly in this encoded string keeps your storage simple, self-contained, and standard-compliant.
+
+### L5: Argon2 Parameters
+Using Argon2id is great, but its "cost" parameters determine how expensive each password guess actually is, and you need to get them right:
+
+- Memory cost (m) is the amount of memory used by one hash, measured in KiB.
+- Time cost (t) is the number of passes over that memory.
+- Parallelism (p) is the number of computational lanes.
+
+Higher costs make offline cracking more expensive, but they also consume more resources on your login server. A password policy that's too cheap helps attackers. One that's too expensive can turn a burst of login attempts into a denial-of-service problem.
+
+Define One Policy
+Here's an explicit Argon2id policy based on the minimum configuration in the current OWASP Password Storage Cheat Sheet:
+
+```
+const (
+    memoryKiB   = 19 * 1024
+    iterations  = 2
+    parallelism = 1
+)
+```
+
+That's 19 MiB of memory, two iterations, and one degree of parallelism. Real systems should benchmark their authentication workload and choose the strongest policy their hardware and availability requirements can safely support.
+
+Parameters Travel With the Hash
+An encoded Argon2id hash records the parameters that created it. Verification reads those stored values, so changing the current policy won't make older hashes unreadable... thank goodness.
+
+The application can compare a stored hash with the current baseline after successful verification. Rehash when the record uses legacy SHA-256 or stale Argon2id parameters, then replace it with a new hash of the already-verified password.
+
+The best time to upgrade is immediately after successful verification, while the application already has the plaintext password.
+
+Assignment
+Bearly Secure repeats its Argon2id parameters and never upgrades old hashes. Centralize the policy and upgrade legacy or stale hashes after successful login or MFA recovery.
+
+1. In internal/auth/passwords/passwords.go, define one set of constants for the current Argon2id policy and use it in Hash.
+2. Implement NeedsRehash(encodedHash string) bool:
+    - return true for a legacy SHA-256 hash
+    - return true when a valid Argon2id hash differs from the current version, memory, iteration, parallelism, or derived-key length
+    - return false for a current or malformed hash
+3. In internal/httpserver/auth.go, rehash and store the password after a successful password login when NeedsRehash returns true.
+4. Apply the same upgrade after successful password verification in the MFA recovery flow in internal/httpserver/auth_advanced.go.
+5. Do not change a hash when password verification fails.
+
+Run and submit the CLI tests from the project root.

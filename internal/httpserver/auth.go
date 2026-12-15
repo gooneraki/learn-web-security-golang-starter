@@ -1,6 +1,7 @@
 package httpserver
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strings"
@@ -108,6 +109,11 @@ func (handler *authHandler) Login(responseWriter http.ResponseWriter, request *h
 		}
 		setTOTPLoginChallengeCookie(responseWriter, challenge)
 		http.Redirect(responseWriter, request, "/login/totp", http.StatusFound)
+		return
+	}
+
+	if err := handler.rehashPassword(request.Context(), user, password); err != nil {
+		handler.internalError(responseWriter, request, err)
 		return
 	}
 
@@ -295,6 +301,17 @@ func (handler *authHandler) internalError(responseWriter http.ResponseWriter, re
 
 func (handler *authHandler) logAuthenticationEvent(_ *http.Request, eventName string, fields map[string]any) {
 	_ = handler.logger.Event(eventName, fields)
+}
+
+func (handler *authHandler) rehashPassword(ctx context.Context, user accounts.User, password string) error {
+	if !passwords.NeedsRehash(user.PasswordHash) {
+		return nil
+	}
+	newHash, err := passwords.Hash(password)
+	if err != nil {
+		return err
+	}
+	return handler.accounts.UpdatePasswordHash(ctx, user.ID, newHash)
 }
 
 func safeReturnTo(value string) string {
