@@ -1886,3 +1886,38 @@ Start the app.
 Bearly Secure registers POST /integrations/pawpal/webhook on mainMux rather than dynamicMux so browser origin validation doesn't block server-to-server webhook requests. If webhook calls unexpectedly return 403 Forbidden, check internal/httpserver/app.go to make sure your origin-validation middleware wraps dynamicMux only.
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+## CH11: DDoS
+### L1: DoS
+A Denial-of-Service (DoS) attack isn't like most "hacks"... it has nothing to do with "breaking in." It's about overwhelming a system so its regular users can't use it.
+
+Attackers use DoS for extortion, sabotage, or distraction while they exploit another vulnerability.
+
+A "regular" DoS attack comes from a single source. It's a flood of requests – sometimes hundreds, thousands, or even millions per second – that can overwhelm your server's ability to respond to anything else.
+
+I've DoS'd myself by accident by running a local script against my own API that does some expensive operation (like aggregating user metrics) in a tight loop without any rate limiting. Oops.
+
+A single-source DoS is much easier to handle than a distributed attack, but blocking one IP address isn't always enough. Shared networks can put many legitimate users behind one address, and a single expensive request can do plenty of damage on its own.
+
+Assignment
+Bearly Secure has no application-wide traffic ceiling. fixedWindowLimiter already handles fixed-window counters, client keys, headers, and limit responses. Finish fixedWindowRateLimiter in internal/httpserver/middleware.go, then apply it globally.
+
+Call newFixedWindowLimiter once with the options passed to fixedWindowRateLimiter.
+
+Return middleware that calls the limiter's consume method with the request.
+
+When the limiter reports that the request is limited, call its reject method and return without calling the next handler.
+
+Otherwise, call setRateLimitHeaders and the next handler.
+
+In internal/httpserver/app.go, apply a global limit of 100 requests per client IP per minute to dynamic traffic.
+
+Use the configured trusted-proxy hop count when selecting the client IP.
+
+Keep /health outside the limit so infrastructure can still check the app.
+
+Start the app.
+
+The in-memory store is deliberate for this local exercise. A multi-instance production deployment needs a shared limiter at the edge or a shared store so every instance sees the same counters.
+
+With Bearly Secure still running, run and submit the CLI tests from the project root.
