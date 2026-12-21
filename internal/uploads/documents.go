@@ -3,6 +3,7 @@
 package uploads
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -61,12 +62,30 @@ func detectDocumentType(contents []byte) (string, string, bool) {
 	return "", "", false
 }
 
-func encryptDocument(contents []byte, _ Keyring) (string, bool, error) {
-	return string(contents), false, nil
+func encryptDocument(contents []byte, keyring Keyring) (string, bool, error) {
+	contentsString, err := json.Marshal(contents)
+	if err != nil {
+		return "", false, fmt.Errorf("marshal document: %w", err)
+	}
+
+	payload, err := keyring.Encrypt(contentsString)
+	if err != nil {
+		return "", false, fmt.Errorf("encrypt document: %w", err)
+	}
+
+	return payload, true, nil
 }
 
-func decryptDocument(storedContents string, _ Keyring) ([]byte, error) {
-	return []byte(storedContents), nil
+func decryptDocument(storedContents string, keyring Keyring) ([]byte, error) {
+	decryptedContents, err := keyring.Decrypt(storedContents)
+	if err != nil {
+		return nil, fmt.Errorf("decrypt document: %w", err)
+	}
+	unserializedContents := []byte{}
+	if err := json.Unmarshal(decryptedContents, &unserializedContents); err != nil {
+		return nil, fmt.Errorf("unmarshal decrypted document: %w", err)
+	}
+	return unserializedContents, nil
 }
 
 func writeDocument(storagePath, storedContents string, encrypted bool) error {

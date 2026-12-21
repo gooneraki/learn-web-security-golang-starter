@@ -13,7 +13,7 @@ COPY --from=build /out/bearly-secure ./bearly-secure
 COPY --from=build /out/bearly-attacker-lab ./bearly-attacker-lab
 COPY --chown=bearly:bearly --from=build /src/attacker-lab ./attacker-lab
 COPY --chown=bearly:bearly --from=build /src/web ./web
-COPY --chown=bearly:bearly --from=build /src/data/uploads/mystery-shack-tax-exemption.pdf ./data/uploads/mystery-shack-tax-exemption.pdf
+COPY --chown=bearly:bearly --from=build /src/data/fixtures ./data/fixtures
 RUN chown bearly:bearly ./data
 USER bearly
 EXPOSE 3030 4040
