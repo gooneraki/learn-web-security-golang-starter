@@ -1718,3 +1718,78 @@ Update Dockerfile to copy data/fixtures into the container image.
 Start the app.
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+### L7 Secure Database Practices
+A database is usually the most valuable file (or set of files) an attacker can steal. It has account records, orders, operational metadata, and relationships that become far more revealing when combined.
+
+There are a lot of database technologies out there, and their security controls vary. SQLite, for example, is an embedded database stored in a local file. It has no database server listening on a port and no built-in network users to lock down. It's just a file on disk, so its main access boundary is the operating system.
+
+Protect the Access
+Many networked databases like PostgreSQL, MySQL, and MongoDB have their own user accounts and access controls. I don't want to beat this dead horse too much, but follow the principle of least privilege: only give each user or app the access it needs to do its job. If your application only needs to read and write a few tables, don't give it DROP TABLE or CREATE USER privileges. This limits the damage if an attacker steals the application's credentials.
+
+Protect the Connection
+If your database runs on a different host, keep it off the public internet and encrypt the connection when the network path isn't fully trusted. A private network limits who can reach the database, but TLS protects the traffic itself.
+
+Protect Data at Rest
+Full-disk encryption protects the storage layer when someone steals a locked physical disk or snapshot. Backup encryption protects backup files when they're copied. Keep your decryption keys separate from the data they protect!
+
+Most good cloud database providers offer these security features out of the box. Make sure they're enabled and that your provider offers them.
+
+#### Quiz
+
+##### Question 1
+
+Bearly Secure uses SQLite and needs to prevent other local OS accounts from reading its live database. Which control fits that boundary?
+
+1. Restrict the database file to the application OS account. (Correct)
+2. Increase SQLite's busy timeout.
+3. Enable foreign-key enforcement.
+4. Create a read-only SQLite network user.
+
+##### Question 2
+
+An attacker copies Bearly Secure's powered-off production volume and off-site backups. Which control most directly protects the stored data?
+
+1. Run database integrity checks every night.
+2. Require TLS when the application opens SQLite.
+3. Encrypt the volume and backups with separately managed keys. (Correct)
+4. Enable write-ahead logging before each backup.
+
+##### Question 3
+
+Bearly Secure is considering moving from SQLite to PostgreSQL on another host. Which additional controls fit that deployment?
+
+1. Use an admin account over the public internet with TLS.
+2. Use a least-privilege database account, private network, and TLS. (Correct)
+3. Let application authorization replace database access controls.
+4. Disable database authentication on a private network.
+
+#### Explained
+Here is a breakdown of why each selected answer is correct based on how different databases handle security boundaries:
+
+Question 1: SQLite and Local OS Accounts
+Answer: Restrict the database file to the application OS account.
+
+Why it fits: Unlike PostgreSQL or MySQL, SQLite is an embedded database engine. It does not run as a background service listening on a network port, nor does it have its own built-in user authentication system.
+
+The security boundary: A SQLite database is simply a normal file on the disk. Because of this, access control depends entirely on the operating system's filesystem permissions. Setting file ownership and permissions so only the OS user running the application can read or write that file prevents other users or local processes from snooping on it.
+
+Question 2: Powered-Off Production Volumes and Backups
+Answer: Encrypt the volume and backups with separately managed keys.
+
+Why it fits: When an attacker gets physical access or copies an offline disk image/snapshot, standard OS login prompts and running service permissions are bypassed because the system isn't running to enforce them.
+
+Data at rest: Full-disk/volume encryption ensures that the raw bytes stored on the drive cannot be read without the decryption key. Encrypting backups protects them when they are copied across networks or stored off-site.
+
+Key management: Decryption keys should always be managed separately from the data itself. If an attacker steals both the encrypted backup and the key stored right beside it, the encryption provides no real protection.
+
+Question 3: Moving to PostgreSQL on Another Host
+Answer: Use a least-privilege database account, private network, and TLS.
+
+When moving from a local embedded database to a networked database on a remote host, your attack surface expands to include network traffic and database-level authentication:
+
+Private Network: Keeping the database host off the public internet prevents arbitrary attackers from scanning or attempting brute-force attacks against the port.
+
+TLS (Transport Layer Security): Even on a private network, traffic might pass through shared infrastructure. TLS encrypts the connection between the application and the database in transit, preventing eavesdropping and tampering.
+
+Least-Privilege Database Account: Networked databases have their own user authorization systems. Granting the application only the exact privileges it needs (e.g., SELECT, INSERT on specific tables—never DROP TABLE or superuser privileges) ensures that if the application credentials are ever compromised, the attacker cannot take over the entire database server.
