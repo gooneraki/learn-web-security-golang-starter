@@ -26,6 +26,16 @@ var sensitiveFields = map[string]struct{}{
 	"storagePath": {},
 }
 
+var redactedFields = map[string]struct{}{
+	"email":              {},
+	"shippingName":       {},
+	"shippingAddress":    {},
+	"shippingCity":       {},
+	"shippingRegion":     {},
+	"shippingPostalCode": {},
+	"originalName":       {},
+}
+
 func Open(filePath string) (*Logger, error) {
 	if err := os.MkdirAll(filepath.Dir(filePath), 0o755); err != nil {
 		return nil, fmt.Errorf("create log directory: %w", err)
@@ -48,6 +58,9 @@ func (logger *Logger) Event(eventName string, fields map[string]any) error {
 	}
 	for key, value := range fields {
 		if _, sensitive := sensitiveFields[key]; sensitive {
+			value = redactedValue
+		}
+		if _, sensitive := redactedFields[key]; sensitive {
 			value = redactedValue
 		}
 		record[key] = value
