@@ -1847,3 +1847,42 @@ In internal/logging/logger.go, centrally redact the following fields while prese
 Start the app.
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+### L9: Financial Data
+Financial data creates a direct path from disclosure to fraud. A leaked email address is bad, of course. But a leaked credit card number or bank account number is usually much, much worse.
+
+The best solution is often to not handle card data at all. A payment provider can host the payment page, collect the card details, and tell your application whether the payment succeeded:
+
+The application creates a pending order with the server-calculated amount and redirects the customer to the provider.
+
+The provider collects and processes the card details on its own site.
+
+The provider sends the result to an authenticated webhook in the application.
+
+If you're a developer at a payment provider, you have no choice but to handle card data. But many companies can and should avoid that responsibility.
+
+Authenticate the Result
+A webhook is a server-to-server request, so you can't rely on browser Origin or Referer headers, and CSRF middleware shouldn't sit in front of it. Instead, the receiver authenticates the request by verifying a shared secret or signature from the provider before changing an order.
+
+The payload also needs a stable identifier for the exact operation being updated. For example, match a numeric orderId in the provider's payload to an internal order ID – not to a customer email or other mutable customer data.
+
+This boundary lets the application retain the order ID, along with the amount and the payment status, without receiving card numbers or verification codes.
+
+Assignment
+Bearly Secure already creates pending orders, redirects customers to PawPal, and has a webhook route. But it trusts every claimed approval! Authenticate and validate PawPal's result before the existing route marks an order as paid.
+
+In internal/integrations/pawpal/pawpal.go, update VerifyWebhook to accept three parameters – the provided key, the expected key, and the JSON payload – and implement authentication and validation:
+
+Compare equal-length keys with subtle.ConstantTimeCompare. If they don't match, return a WebhookUnauthorized outcome.
+
+Confirm the payload is a JSON object whose orderId is a positive safe integer (a whole number up to 9_007_199_254_740_991) and whose status field is "approved". Otherwise, return a WebhookMalformed outcome.
+
+If both checks pass, return a WebhookApproved outcome with the orderId.
+
+In internal/integrations/pawpal/handler.go, pass the X-PawPal-Key request header, the handler's expected PawPal API key, and the decoded request payload to VerifyWebhook.
+
+Start the app.
+
+Bearly Secure registers POST /integrations/pawpal/webhook on mainMux rather than dynamicMux so browser origin validation doesn't block server-to-server webhook requests. If webhook calls unexpectedly return 403 Forbidden, check internal/httpserver/app.go to make sure your origin-validation middleware wraps dynamicMux only.
+
+With Bearly Secure still running, run and submit the CLI tests from the project root.
