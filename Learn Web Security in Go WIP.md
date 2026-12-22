@@ -2023,3 +2023,80 @@ Start the app.
 This in-memory throttle creates one shared ceiling per Bearly Secure process. A multi-instance production deployment needs a shared limiter at the edge or in a shared store.
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+### L5: Queuing Work
+A throttle limits how quickly work begins by delaying or rejecting excess requests. A queue accepts work now and holds onto it for later processing.
+
+Throttling is the right answer when the client needs an immediate response, but queuing is usually the better choice when the work can be done asynchronously.
+
+For example, a Google search probably needs an immediate response, so excess requests should get a 429. A PDF report export, on the other hand, can be queued. When it's ready, the system can email the user a download link.
+
+With queuing, throughput matters more than latency. It's "how many PDFs can I generate per hour," not "how many minutes does an individual PDF take to generate."
+
+The simplest queuing system is a database table that tracks work to be done, plus a background worker that processes it. More sophisticated options like RabbitMQ or Redis Streams exist as well.
+
+#### Quiz
+##### Question 1
+
+After Bearly Secure records a paid order, its confirmation email doesn't need to be immediate. Which approach fits that work?
+
+1. Throttle emails by the customer's IP address.
+2. Reject the payment when the email worker is busy.
+3. Queue the email for a background worker. (Correct)
+4. Keep the webhook open until the email sends.
+
+##### Question 2
+
+A report worker takes four minutes per PDF, but customers only need the reports eventually. Which metric matters most?
+
+1. Time for the fastest report.
+2. Time each browser connection stays open.
+3. Requests allowed per customer IP.
+4. Reports completed per hour. (Correct)
+
+
+##### Question 3
+
+Which is the simplest queue design for a small Bearly Secure deployment?
+
+1. A per-IP rate limiter.
+2. A longer HTTP request timeout.
+3. A jobs table and a background worker. (Correct)
+4. A browser local-storage list.
+
+#### Explain
+
+Let's break down each of the questions and why those answers fit the concepts of queuing and asynchronous work:
+
+Question 1: After Bearly Secure records a paid order, its confirmation email doesn't need to be immediate. Which approach fits that work?
+Answer: Queue the email for a background worker.
+
+Why:
+
+Sending an email involves contacting a third-party email provider or an SMTP server, which can be slow, fail intermittently, or introduce network latency.
+
+The customer needs to know their payment succeeded right away, but the actual email can arrive a few seconds or minutes later.
+
+If you kept the connection open until the email sent, any delay in the email service would freeze or time out the user's checkout experience.
+
+By putting the email task into a queue, the main web server records the order, quickly responds to the user, and lets a separate background worker handle sending the email asynchronously.
+
+Question 2: A report worker takes four minutes per PDF, but customers only need the reports eventually. Which metric matters most?
+Answer: Reports completed per hour.
+
+Why:
+
+When work is queued and processed asynchronously, users are not actively waiting on an open HTTP connection for the result.
+
+Since latency (how fast an individual job finishes from start to end) is less critical for eventual tasks, the system's primary concern is throughput: ensuring jobs don't pile up faster than they can be cleared.
+
+"Reports completed per hour" measures total throughput—how much total work your worker pool can chew through over time.
+
+Question 3: Which is the simplest queue design for a small Bearly Secure deployment?
+Answer: A jobs table and a background worker.
+
+Why:
+
+While dedicated message brokers like RabbitMQ or Redis Streams are powerful, they add operational complexity (new services to deploy, configure, monitor, and maintain).
+
+Almost every web application already has a database. Adding a jobs table (with columns like status, payload, and created_at) and having a small worker process query it for pending rows is the lowest-overhead way to introduce a queue without introducing new infrastructure.
