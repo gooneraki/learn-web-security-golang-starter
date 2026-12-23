@@ -2227,3 +2227,43 @@ Handle quota-consumption errors with the route's existing internal-error respons
 Start the app.
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+### L9: DDoS
+A Distributed Denial-of-Service (DDoS) attack is much harder to deal with than a regular DoS, because traffic comes from many different sources, often thousands or millions of IP addresses. You can't just block them all, and even if you could, new ones pop up immediately. Typical signals of a DDoS are:
+
+Sudden traffic from unrelated IPs – no geographic or referral pattern consistent with a real event
+
+Repeated hits to the same expensive endpoint – report generation, search, or export endpoints called at high frequency
+
+Low session completion – high request rate but almost no follow-through actions
+
+Requests that skip normal user flow – hitting authenticated endpoints without a prior login sequence
+
+Many DDoS attacks use botnets, which are networks of compromised devices controlled remotely. Others use reflection and amplification to make public servers flood the victim.
+
+Once an attack saturates your origin's network connection, application code can't help: legitimate traffic can't reach it either. The flood needs to be filtered before it consumes your bandwidth.
+
+Assignment
+Per-client limits are not enough when a distributed flood consumes all available request capacity.
+
+Add global in-flight request load shedding.
+
+In internal/httpserver/middleware.go, implement the provided LoadShedder middleware:
+
+Panic on non-positive concurrency caps or retry delays when LoadShedder is called, before allocating the channel.
+
+Use a shared buffered channel to track in-flight requests without blocking excess work.
+
+Set X-In-Flight-Limit to the configured cap on every response that passes through the middleware.
+
+When the channel is full, use httpx.RespondWithJSON to return 503 with a Retry-After header and the JSON error Service is at capacity.
+
+After accepting a request, defer releasing its capacity before calling the next handler, so panics release it too.
+
+In internal/httpserver/app.go, apply the load shedder to dynamic traffic before the global rate limiter. Configure a 50 request cap and a 1 second retry delay, and keep /health outside it.
+
+Start the app.
+
+This is graceful degradation, not complete DDoS protection. A large volumetric attack must be filtered before it reaches the application.
+
+With Bearly Secure still running, run and submit the CLI tests from the project root.
