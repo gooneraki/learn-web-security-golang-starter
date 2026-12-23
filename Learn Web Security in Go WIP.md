@@ -2360,3 +2360,32 @@ In the POST /signup handler in internal/httpserver/auth.go, call the provided bo
 Start the app.
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+### L12: CAPTCHA
+A CAPTCHA is an anti-automation challenge for requests that are suspicious but not risky enough to block outright.
+
+A CAPTCHA can reduce automated abuse of a form, but it does not absorb a DoS flood. The request still reaches your infrastructure before the challenge is evaluated.
+
+You've certainly seen CAPTCHAs before:
+
+Three CAPTCHA examples: a Cloudflare page saying example.net needs to review the security of your connection before proceeding, a reCAPTCHA 'I'm not a robot' checkbox, and a reCAPTCHA image grid asking to select all images with traffic lights before clicking Verify.
+
+CAPTCHA Data Flow
+Here's how the challenge -> token -> verification flow works:
+
+
+CAPTCHA flow in three lanes, Browser, Application Server and CAPTCHA provider: in the browser, 1 Do challenge sends the challenge to the provider's 2 Validate challenge and issue token, which returns a token to the browser's 3 Submit token and form; that leads to the server's 4 Request token verification, which goes to the provider's 5 Verify token, which returns to the server's 6 Process form response; it ends in the browser at 7a Success when valid or 7b Reject/Error when invalid.
+
+Server-side verification is mandatory (though a CDN or reverse proxy may handle it for you). If you skip this step, the CAPTCHA provides no protection at all – an attacker just omits the token and sends the request directly.
+
+#### Quiz
+1. Who is CAPTCHA designed to block? — Bots
+A CAPTCHA is an anti-automation challenge. Its purpose is to distinguish between human users and automated scripts (bots) so that bots cannot abuse forms, spam endpoints, or automate actions meant for people.
+
+2. Which requests should require CAPTCHA verification? — Any requests that might be a bot
+CAPTCHAs are meant for requests that look suspicious—meaning they might be automated, but aren't risky enough to block outright.
+- If you know for sure a request is a bot, you can just block it immediately without wasting time on a challenge.
+- If you require it for all requests, you create unnecessary friction for clearly legitimate users.
+
+3. CAPTCHA is verified by the client. — FALSE
+While the user solves the challenge in the browser (the client) and receives a token, the actual verification of that token must happen on the server (or via a CDN/reverse proxy). If you relied on the client to verify itself, an attacker could simply bypass the browser, omit or fake the token, and send requests directly to your server.
