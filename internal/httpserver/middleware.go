@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"uuid"
 
 	"github.com/bootdotdev/learn-web-security/internal/httpx"
 	"github.com/bootdotdev/learn-web-security/internal/logging"
@@ -28,6 +29,16 @@ func applyMiddleware(handler http.Handler, middlewareChain ...middleware) http.H
 		handler = currentMiddleware(handler)
 	}
 	return handler
+}
+
+func addUuid(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		id := uuid.NewV4()
+		responseWriter.Header().Set("X-Request-ID", id.String())
+		request = request.WithContext(httpx.WithUUID(request.Context(), id))
+
+		next.ServeHTTP(responseWriter, request)
+	})
 }
 
 func cspNonce(next http.Handler) http.Handler {
