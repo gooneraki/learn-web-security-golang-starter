@@ -2267,3 +2267,52 @@ Start the app.
 This is graceful degradation, not complete DDoS protection. A large volumetric attack must be filtered before it reaches the application.
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+### L10: Mitigating DDoS
+Effective DDoS defense is layered. Each layer absorbs or drops traffic before it reaches the next:
+
+CDN – serves cached responses and can absorb traffic before it reaches your servers
+
+WAF (Web Application Firewall) – blocks known bad patterns, malformed requests, and flagged IPs
+
+Load balancer – spreads accepted traffic across healthy application instances and removes unhealthy instances from rotation
+
+Rate limiting – slows abusive clients, applied per IP, API key, or user
+
+Application – bounds request work, uses timeouts, and sheds load when capacity is exhausted
+
+Database – limits connections and expensive queries so the application cannot overwhelm its own storage layer
+
+Autoscaling – buys time under unexpected load, but doesn't solve abuse on its own
+
+Click to hide video
+
+Because DDoS is a problem of scale and volume, most production systems sit behind a service like Cloudflare, AWS Shield, Azure DDoS Protection, or Google Cloud Armor. They can filter traffic before it consumes your origin's bandwidth.
+
+Even with edge protection, your app still needs rate limits, resource limits, timeouts, and load shedding for traffic that gets through. And sometimes a traffic spike is legitimate – and a good thing!
+
+`Oh no, ten thousand people are trying to send me Stripe payments at the same time... /s`
+
+#### Interview with Boots
+Boots
+A distributed flood against Bearly Secure's product search is saturating the origin's network connection. The app already rate-limits requests, but legitimate traffic cannot reach it.
+
+What should the team do, and why aren't application rate limits enough?
+
+#### Solution
+That's exactly it. Across your answers, you've covered each part of the problem:
+
+What to do: Use a CDN or DDoS protection service to filter traffic upstream, before it reaches the origin's network connection.
+
+Why rate limits aren't enough: The app's rate limiter only runs after a request has already crossed the origin's network connection, so it can't stop a flood from saturating that connection in the first place.
+
+Defense in depth: Keep the application rate limits even with edge protection, because some traffic will still reach the origin, and those limits help keep it from overwhelming the app's resources.
+
+You correctly identified that the bottleneck is the network link itself, so the defense has to start before traffic reaches it, while the application layer continues to protect against whatever gets through.
+
+
+Boots is expecting you to satisfy the acceptance criteria:
+
+- The student should engage an edge or DDoS protection provider to absorb and filter the flood before it consumes origin bandwidth.
+- They should explain that application rate limits run only after traffic reaches the already saturated origin.
+- They should retain application limits and load shedding for traffic that the edge allows through.
