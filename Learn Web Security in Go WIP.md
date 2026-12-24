@@ -2670,3 +2670,80 @@ Return its changed-row count as an int. Wrap any database error with useful cont
 Start the app.
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+### L6: Postmortems
+Once you've contained and recovered from an incident, the fun has just begun. A postmortem is a structured review of what happened. The goal is to identify root causes and produce follow-up actions that prevent the same kind of failure.
+
+System Causes
+Ask why the incident was possible, not just what failed first. Root cause analysis means tracing the chain of contributing failures instead of stopping at the first one you find. Look for:
+
+Initial entry point – how did the attacker or condition first get in?
+
+Missing controls or checks – what should have prevented this but didn't exist?
+
+Assumptions that didn't hold – what did the system rely on that turned out to be false?
+
+Detection and alerting gaps – why wasn't this caught sooner?
+
+Internal processes – what about our processes caused Simon in IT to want to use a weak password?
+
+Blameless Postmortems
+A good postmortem avoids personal blame (unless it's Allan's fault) but still assigns action ownership.
+
+Bad postmortems focus on who made a mistake and end with vague "be more careful" finger-wagging. Good postmortems describe the system conditions that allowed the failure, identify concrete control gaps, and produce specific follow-up work.
+
+The goal is to ship changes that make the system safer, not to shame the people who originally built it.
+
+See Google SRE on Postmortems and the OWASP SCS Incident Response Handbook for more detailed examples.
+
+#### Interview
+
+Bearly Secure recovered after an attacker reused a 30-day administrator session copied from a shared diagnostics workstation to export customer records. The export tool required no fresh authentication, and a security alert had no on-call recipient.
+
+Distinguish the immediate trigger from the system-level causes, then propose concrete follow-up work.
+
+#### **Postmortems – Interview Solution**
+
+**Scenario:** An attacker reused a 30-day administrator session copied from a shared diagnostics workstation to export customer records.
+
+##### **1. Immediate trigger**
+
+The attacker obtained and reused a stolen administrator session token to gain unauthorized access.
+
+##### **2. System-level causes**
+
+| System weakness                     | Consequence                                       |
+| ----------------------------------- | ------------------------------------------------- |
+| Shared diagnostics workstation      | Administrator session was exposed.                |
+| 30-day session lifetime             | Stolen token remained valid for too long.         |
+| No fresh authentication for exports | Attacker could export sensitive customer records. |
+| Alert without an on-call recipient  | Nobody was notified to intervene.                 |
+
+##### **3. Concrete follow-up work**
+
+| Action                                                         | Suggested owner     |
+| -------------------------------------------------------------- | ------------------- |
+| Enforce individual administrator sessions.                     | IT / Security       |
+| Shorten session lifetime and require daily re-authentication.  | Authentication team |
+| Require fresh authentication and MFA before sensitive exports. | Backend team        |
+| Route alerts to on-call engineers with an escalation policy.   | Security / DevOps   |
+| Coordinate teams and track remediation progress.               | Incident manager    |
+
+Every action must have a designated owner, a deadline, and verification tests.
+
+##### **4. Key lessons**
+
+- **Immediate trigger:** What started the incident?
+- **System-level causes:** Why was the incident possible?
+- **Detection gaps:** Why wasn't it caught sooner?
+- **Containment:** How do we stop the damage? (e.g., revoke sessions and suspend exports.)
+- **Follow-up work:** How do we prevent recurrence, and who is responsible?
+
+**Blameless postmortems focus on fixing system weaknesses rather than blaming individuals, while still maintaining accountability through action ownership.**
+
+##### Boots solution
+Boots is expecting you to satisfy the acceptance criteria:
+
+- The student should identify reuse of the copied session as the immediate trigger rather than the complete root cause.
+- They should describe system-level control and process gaps without blaming an individual.
+- They should propose specific, owned follow-ups that address the identified gaps.
