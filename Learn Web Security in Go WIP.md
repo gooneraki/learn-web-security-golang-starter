@@ -2551,3 +2551,122 @@ Expires: GENERATED RFC 3339 TIMESTAMP
 Start the app.
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+### L4: Incident Severity and Triage
+Once you realize you have a problem, ideally through an alert (less ideally through a news headline), you need to triage it.
+
+You gotta figure out how bad it is quickly enough to respond proportionally. Not every anomaly is an incident, and not every incident is "critical."
+
+In movies, you've probably heard people shout "It's a Code Red!" or "We're escalating to DEFCON 3!" Those are just labels for "severity levels".
+
+Most organizations use 3–5 severity levels. The exact labels don't matter too much. Some companies use colors (yellow, orange, red), some use severity numbers (sev3, sev2, sev1), and some use descriptive labels (medium, high, critical). The important thing is that everyone understands what each level means and how to respond.
+
+When something looks wrong, ask three questions:
+
+What's the blast radius? How many users are affected? Is it one person, one org, or everyone?
+
+What's the impact on those affected? Is the system just slow? Or has sensitive user data been exposed?
+
+Is it active? Is the attack happening right now, or is this a vulnerability that could be exploited, or is it a past incident that has already been contained?
+
+Those answers determine severity.
+
+Incident Ownership
+It's best practice to assign a single person (dramatically dubbed the incident commander by people who have too much time on their hands) when an incident is discovered. That person doesn't need to be the hero who fixes the problem, but they do need to coordinate the response, keep communication flowing, and make sure it gets resolved.
+
+Without an owner, multiple people investigate the same thing, nobody updates stakeholders, and fixes get delayed because everyone assumes someone else is handling it.
+
+#### Quiz Solution:
+Let's break down both questions and examine why those answers are correct.
+
+Question 1: Severity Classification
+Scenario: A stolen administrator session is actively exporting addresses for 18,642 Bearly Secure customers.
+
+Correct Answer: Critical, because the impact is large and still active.
+
+When triaging an incident, the lesson highlights three primary questions to evaluate severity:
+
+What is the blast radius?
+Over 18,000 customers are affected. That is a substantial portion of users, not an isolated glitch hitting a single account.
+
+What is the impact on those affected?
+Sensitive customer data (physical addresses) is actively being stolen and exfiltrated via an administrative session.
+
+Is it active?
+Yes, the attack is ongoing right now.
+
+Because the attack is active, affects tens of thousands of users, and involves an attacker possessing administrative privileges to export user data, it warrants the highest severity level (Critical).
+
+Why not wait for root-cause analysis? Triage and containment must happen immediately during an active breach. Root-cause analysis happens during or after containment.
+
+Why not Low or Medium? Even if payment cards aren't involved, large-scale leaks of personal data by an active attacker are severe events that require an immediate all-hands response.
+
+Question 2: Incident Commander Responsibilities
+Question: Which responsibility belongs to Bearly Secure's incident commander?
+
+Correct Answer: Coordinate the response, communication, and resolution.
+
+In incident management, the Incident Commander (IC) serves as the orchestrator:
+
+Coordination over coding: The IC does not need to be the person writing the patch or blocking the IP address. In fact, if the IC is heads-down writing code, no one is overseeing the big picture.
+
+Communication: They keep stakeholders, engineering teams, and potentially external parties informed so rumors and miscommunications don't spread.
+
+Ensuring resolution: They assign tasks, prevent duplicate effort, and ensure nothing falls through the cracks until the incident is contained and resolved.
+
+No blame culture: Modern incident response relies on blameless postmortems rather than scapegoating individual employees.
+
+### L5: Damage Control
+When an incident is active, the first thing to do is limit the damage fast. You don't need a perfect explanation, you don't need to figure out who's to blame, and you don't need to opine about how this could have been avoided. Just stop the bleeding.
+
+1. Contain the Damage
+Reduce the attacker's access and stop further spread, for example:
+
+Disable affected accounts
+
+Revoke active sessions or tokens
+
+Invalidate exposed credentials
+
+Temporarily disable vulnerable endpoints/systems
+
+Block obvious attack sources like IP ranges or abusive accounts
+
+2. Preserve Evidence
+After immediate containment, avoid cleanup that destroys forensic value. Before resetting, deleting, restoring, or rebuilding anything, be sure to preserve:
+
+Logs and request traces
+
+Timestamps and request or trace IDs
+
+Current configuration snapshots
+
+Known impacted resource lists
+
+Without evidence, you won't know what happened or be able to establish the incident's scope for regulators, internal teams, or affected users.
+
+3. Recover Safely
+Restore anything you had to break during containment in a way that doesn't reintroduce the vulnerability. For example:
+
+Patch the vulnerability before restoring access
+
+Rotate credentials to invalidate any stolen secrets
+
+Monitor closely for continued access or repeated exploitation once systems are back online
+
+See the OWASP SCS Incident Response Handbook and NIST SP 800-61 Rev. 3 for detailed response guidance.
+
+Assignment
+Bearly Secure needs a kill switch that invalidates every active session during an incident.
+
+Add emergency session revocation to the account store.
+
+Add a func (store *Store) RevokeAllActiveSessions(ctx context.Context) (int, error) method to internal/accounts/store.go.
+
+Call the pre-generated store.queries.RevokeAllActiveSessions query once. It uses SQLite's current UTC timestamp and leaves sessions that are already revoked unchanged.
+
+Return its changed-row count as an int. Wrap any database error with useful context.
+
+Start the app.
+
+With Bearly Secure still running, run and submit the CLI tests from the project root.
