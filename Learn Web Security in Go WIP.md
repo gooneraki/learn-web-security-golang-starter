@@ -2747,3 +2747,42 @@ Boots is expecting you to satisfy the acceptance criteria:
 - The student should identify reuse of the copied session as the immediate trigger rather than the complete root cause.
 - They should describe system-level control and process gaps without blaming an individual.
 - They should propose specific, owned follow-ups that address the identified gaps.
+
+### L7: Incident Reporting
+During an incident, you need to report what you've confirmed. Depending on the severity and impact, that may mean reporting to leadership, customers, regulators, or all three.
+
+As a developer, your job is to get clear, accurate information to the right people so they can decide who needs to hear what. Usually that means quickly escalating confirmed facts and unknowns through your incident process. Do not guess or speculate.
+
+Notification Duties
+Some incidents create legal, regulatory, contractual, or breach-notification duties. For example, under GDPR Article 33, controllers must notify the relevant supervisory authority without undue delay and, where feasible, within 72 hours after becoming aware of a personal data breach, unless the breach is unlikely to result in a risk to people's rights and freedoms.
+
+This course is not legal advice! Follow your company's policies and involve its legal or compliance team.
+
+If you'd like to read more, check out the OWASP SCS Incident Response Handbook or NIST SP 800-61 Rev. 3.
+
+#### Interview with Boots
+
+Bearly Secure confirmed that a stolen support session accessed names and shipping addresses for 2,417 customers. Passwords, reset credentials, and payment data weren't exposed. The team revoked older sessions and disabled the affected export. Storefront and checkout remain available.
+
+The team doesn't know how the session was stolen or whether the attacker kept every accessed record. The next update is at 16:00 UTC.
+
+Draft a short customer-facing update using only these confirmed facts.
+
+#### Interview Expected
+## **Incident Reporting – Solution**
+
+A customer-facing incident report should include:
+
+- **Impact:** Names and shipping addresses of 2,417 customers accessed. No passwords, reset credentials or payment data exposed.
+- **Containment:** Older sessions revoked and affected export disabled.
+- **Availability:** Storefront and checkout remain operational.
+- **Unknowns:** How the session was stolen and whether the attacker retained all records.
+- **Next update:** 16:00 UTC.
+
+**Key takeaway:** Report confirmed facts, explicitly acknowledge unknowns, avoid speculation, and escalate through the appropriate incident reporting process.
+
+Boots is expecting you to satisfy the acceptance criteria:
+
+- The student should state the affected and unaffected data accurately.
+- They should explain containment and service availability in clear customer language without unnecessary forensic detail.
+- They should distinguish confirmed facts from unknowns, avoid speculation, and give the next update time.
