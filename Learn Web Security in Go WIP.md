@@ -2457,3 +2457,57 @@ outcome: "success" or "failure", based on the event's success field
 Start the app.
 
 With Bearly Secure still running, run and submit the CLI tests from the project root.
+
+### L2: Alerts
+Alerts tell you when a monitored condition needs attention. They can come from metrics, logs, or other events. For example, you might want a Slack bot to ping your on-call engineer(s) when:
+
+Your login failure rate exceeds 5% for more than 5 minutes
+
+Your password reset endpoint is called 10 times in a single minute
+
+Your "export all contacts" handler receives more than 3 invalid-password attempts in 30 minutes
+
+When an alert fires, the on-call engineer needs to actually know what to do. They should have documentation or tools that help them:
+
+Meaning – one sentence explaining the condition
+
+First steps – check this dashboard, run this query, look at this log
+
+Common causes – deployment just went out, database connection pool exhausted, third-party API down
+
+Escalation – who to contact if the first responder can't resolve it
+
+Keep documentation short, or even better, build it directly into your systems. If someone has to read three pages at 3 AM, it won't get read.
+
+Assignment
+Individual authentication events are useful during an investigation, but nobody should have to spot an active attack by tailing a log.
+
+Emit structured security alerts when authentication activity crosses a threshold.
+
+Check the first parameter of AuthAlertThreshold.Record in internal/observability/auth_alerts.go. Older starter code expects a string; newer code expects a uuid.UUID. Pass the request ID directly when its type matches. If your request-ID helper returns a uuid.UUID but Record expects a string, pass requestID(request.Context()).String(). You don't need to change the tracker itself.
+
+Add two provided observability.AuthAlertThreshold trackers to the authentication handler:
+
+Failed logins:
+
+Set signal to "failed_logins".
+
+Set a threshold of three attempts per source IP in five minutes.
+
+Password-reset requests:
+
+Set signal to "password_reset_requests".
+
+Set a threshold of three requests per source IP in ten minutes.
+
+Record failed password and TOTP logins, but don't count successful logins.
+
+Record every password_reset_request event, whether or not the email belongs to an account.
+
+Pass each tracker the request ID, trusted source IP, and known user ID or nil so its structured alert contains the correlated context.
+
+Start the app.
+
+These local counters model an alerting signal. A production deployment would aggregate events across application instances and route alerts through its monitoring system.
+
+With Bearly Secure still running, run the CLI tests from the project root. Restart the app between each run or submit.
